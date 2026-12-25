@@ -116,12 +116,13 @@ The npm CLI is then deleted, so `npm ls` and `squadrules update` are unavailable
 
 ### The baked model
 
-The build downloads the default embedding model into `FASTEMBED_CACHE_DIR=/opt/squadrules/models`
+The build downloads the default embedding model into `TRANSFORMERS_CACHE_DIR=/opt/squadrules/models`
 (~65 MB), so a zero-env boot needs no Hugging Face egress and pays no first-request latency.
 
-- The model id is read from the published `/app/dist/config.js` at build time, never
-  hardcoded, so the baked layout cannot drift from what the application looks for.
-- The cache lives outside `~/.config/squadrules` on purpose: mounting that directory to persist the
+- The model repo, revision and dtype are read from the published `/app/dist/config.js` at build
+  time, never hardcoded, so the baked layout cannot drift from what the application looks for
+  (`@huggingface/transformers` stores revision-pinned files under `<cache>/<repo>/<revision>/`).
+- The cache lives outside the app config home on purpose: mounting that directory to persist the
   embedded LanceDB store cannot shadow the weights.
 - A failed bake warns and the build continues. A Hugging Face outage must not block publication — the
   runtime simply re-downloads the weights on first use.

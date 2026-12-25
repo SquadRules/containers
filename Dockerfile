@@ -41,13 +41,15 @@ RUN set -eu; \
     npm cache clean --force; \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /tmp/image-manifest
 
-# Baked so a zero-env boot needs no Hugging Face egress. The id is read from the installed
-# package, never hardcoded, so the baked layout cannot drift from what the app looks for.
-# Kept out of ~/.config/squadrules so mounting that for the embedded LanceDB store cannot shadow
-# it. Non-fatal: an outage must not block publication, the runtime re-downloads on first use.
-ENV FASTEMBED_CACHE_DIR=/opt/squadrules/models
-RUN mkdir -p "$FASTEMBED_CACHE_DIR" \
- && node --input-type=module -e 'const {FlagEmbedding}=await import("fastembed");const {FASTEMBED_MODEL:model}=await import("/app/dist/config.js");try{await FlagEmbedding.retrieveModel(model,process.env.FASTEMBED_CACHE_DIR,false);console.log("Baked embedding model "+model);}catch(err){console.warn("WARNING: model not baked ("+err.message+"); the runtime will download it on first use");}'
+# Baked so a zero-env boot needs no Hugging Face egress. Model repo, revision and dtype are read
+# from the installed package, never hardcoded, so the baked layout cannot drift from what the app
+# looks for. Revision-pinned weights land under $TRANSFORMERS_CACHE_DIR/<repo>/<revision>/ (the
+# layout the app's offline provider expects). Kept out of the app config home so mounting the
+# embedded LanceDB store cannot shadow it. Non-fatal: an outage must not block publication, the
+# runtime re-downloads on first use.
+ENV TRANSFORMERS_CACHE_DIR=/opt/squadrules/models
+RUN mkdir -p "$TRANSFORMERS_CACHE_DIR" \
+ && node --input-type=module -e 'const {env,pipeline}=await import("@huggingface/transformers");const cfg=await import("/app/dist/config.js");env.cacheDir=process.env.TRANSFORMERS_CACHE_DIR;try{await pipeline("feature-extraction",cfg.TRANSFORMERS_MODEL,{revision:cfg.TRANSFORMERS_MODEL_REVISION,dtype:cfg.TRANSFORMERS_DTYPE});console.log("Baked embedding model "+cfg.TRANSFORMERS_MODEL_ID);}catch(err){console.warn("WARNING: model not baked ("+err.message+"); the runtime will download it on first use");}'
 
 # Server on 3000, metrics on 9090. EXPOSE is documentation only.
 EXPOSE 3000 9090

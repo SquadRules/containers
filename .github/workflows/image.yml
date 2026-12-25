@@ -84,8 +84,8 @@ jobs:
             echo "::error::image contains @squadrules/mcp $got, expected $EXPECTED_VERSION"
             exit 1
           fi
-          if ! docker run --rm "$IMG" sh -c 'test -n "$(ls -A "$FASTEMBED_CACHE_DIR")"'; then
-            echo "::error::embedding model was not baked into $FASTEMBED_CACHE_DIR"
+          if ! docker run --rm "$IMG" sh -c 'test -n "$(ls -A "$TRANSFORMERS_CACHE_DIR")"'; then
+            echo "::error::embedding model was not baked into $TRANSFORMERS_CACHE_DIR"
             exit 1
           fi
           echo "ok: packaged $got, model baked"
